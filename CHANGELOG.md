@@ -5,6 +5,8 @@
 - Changed files shown as a folder tree (toggle back to a flat list from the view title bar).
 - File context menu: open diff, open the working file, copy path, copy relative path.
 - Changed files show their added/removed line counts and a colored status letter, like the Source Control view.
+- Go to Definition, Peek and Find All References in review diffs, which language servers do not analyze: search-based
+  (whole-word matches in the reviewed commit), so they work on commits that are not checked out.
 
 ## 0.1.0
 

@@ -25,6 +25,10 @@ Nothing leaves your machine: reviews are stored inside the repository's `.git` d
   *open all files* in the multi-diff editor, live refresh when threads change on disk.
 - **File tree or flat list** of changed files, colored by status with added/removed line counts, with a context menu to open the diff, open the working file, or copy
   the absolute or relative path.
+- **Code navigation in review diffs**: *Go to Definition*, *Peek* and *Find All References* on the reviewed commit,
+  even when it is not checked out. Language servers do not analyze review documents, so navigation is search-based:
+  whole-word matches of the symbol, with declarations recognized by common patterns (`def`, `class`, `function`,
+  `const`, assignments…). Expect homonyms and matches in comments or strings.
 - **Claude Code integration**: the `lreview` CLI and a Claude Code skill let Claude list your threads, fix the code,
   reply and mark threads addressed. Only you can resolve a thread.
 - English and French user interface.
@@ -79,6 +83,8 @@ and written atomically under a lock so the extension and the CLI can work at the
 
 - `git` on the `PATH`, VS Code 1.90 or later, the built-in Git extension enabled.
 - Binary files, submodules and untracked files are not commented.
+- Navigation in review diffs is textual, not semantic. In the **in progress** view the right side is the working file,
+  served by your usual language server.
 - Comment threads may not render inside the multi-diff editor ("open all files"): comment in single-file diffs.
 - Tested on Linux. macOS should work; Windows is untested.
 

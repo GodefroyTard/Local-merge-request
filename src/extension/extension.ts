@@ -21,6 +21,7 @@ import { getGitApi, GitRepository } from "./gitApi";
 import { installCli, installSkill, refreshInstalledCli } from "./install";
 import { errorMessage, formatDate } from "./labels";
 import { ReviewManager, viewLabel } from "./manager";
+import { SearchNavigation } from "./navigation";
 import { FileNode, FolderNode, Node, ReviewTree } from "./tree";
 import { SCHEME, toUri } from "./uris";
 
@@ -39,6 +40,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     comments,
     vscode.workspace.registerTextDocumentContentProvider(SCHEME, new ContentProvider(manager)),
     vscode.window.registerFileDecorationProvider(new ChangeDecorations()),
+    SearchNavigation.register(),
   );
   void vscode.commands.executeCommand("setContext", "lreview.showClosed", false);
   void vscode.commands.executeCommand("setContext", "lreview.treeLayout", manager.treeLayout);
