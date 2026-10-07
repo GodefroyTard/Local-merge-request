@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Changed files shown as a folder tree (toggle back to a flat list from the view title bar).
 - File context menu: open diff, open the working file, copy path, copy relative path.
