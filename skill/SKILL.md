@@ -15,7 +15,8 @@ extension. Never read or write those files directly.
 The commands below show both forms.
 
 You act as author `claude`: you can never resolve or reopen a thread (only the user does), and you only edit, delete or
-change the severity of threads and messages you wrote. Do not use `lreview --as user`.
+change the severity of threads and messages you wrote. You can delete a review only if it holds no message from the
+user (close it otherwise), and only when asked. Do not use `lreview --as user`.
 
 ## Find the review
 

@@ -35,6 +35,7 @@ async function buildAnchor(store: Store, review: Review, a: NewAnchor): Promise<
     origin = { kind: "version", n: v.n };
   } else {
     if (a.side !== "new") throw new ReviewError("working-tree anchors must be on the new side");
+    await store.workingFile(a.path);
     content = a.origin.content ?? (await readContent(store, null, a.path));
     if (content === null) throw new ReviewError(`${a.path} does not exist in the working tree`);
     origin = { kind: "worktree", snapshot: await store.putSnapshot(review.id, content), baseVersion: latestVersion(review).n };
@@ -113,11 +114,8 @@ export async function deleteMessage(store: Store, reviewId: string, threadId: st
     const i = ownMessageIndex(cur, messageId, author);
     return { ...cur, messages: cur.messages.filter((_, k) => k !== i) };
   });
-  if (t.messages.length === 0) {
-    await store.deleteThread(reviewId, threadId);
-    return null;
-  }
-  return t;
+  if (t.messages.length === 0 && (await store.deleteThread(reviewId, threadId, (cur) => cur.messages.length === 0))) return null;
+  return t.messages.length ? t : store.readThread(reviewId, threadId);
 }
 
 export function canSetStatus(author: Author, from: ThreadStatus, to: ThreadStatus): boolean {
@@ -156,9 +154,10 @@ export function setSeverity(store: Store, reviewId: string, threadId: string, se
 }
 
 export async function deleteThread(store: Store, reviewId: string, threadId: string, author: Author): Promise<void> {
-  const thread = await store.readThread(reviewId, threadId);
-  if (author !== "user" && thread.messages.some((m) => m.author !== author)) {
-    throw new ReviewError(`${author} can only delete threads whose messages are all its own`);
-  }
-  await store.deleteThread(reviewId, threadId);
+  await store.deleteThread(reviewId, threadId, (t) => {
+    if (author !== "user" && t.messages.some((m) => m.author !== author)) {
+      throw new ReviewError(`${author} can only delete threads whose messages are all its own`);
+    }
+    return true;
+  });
 }

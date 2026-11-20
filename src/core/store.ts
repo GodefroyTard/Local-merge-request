@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
-import { readJson, updateJson, writeFileAtomic, writeJson } from "./fsutil";
+import { readJson, updateJson, withLock, writeFileAtomic, writeJson } from "./fsutil";
 import { commonDir, topLevel } from "./git";
 import { Review, ReviewError, Thread } from "./types";
 
@@ -125,8 +125,40 @@ export class Store {
     return result!;
   }
 
-  async deleteThread(reviewId: string, threadId: string): Promise<void> {
-    await fs.rm(this.threadFile(reviewId, threadId), { force: true });
+  /** Deletes a thread; with `guard`, only if it accepts the thread as read under the lock (throwing aborts). */
+  async deleteThread(reviewId: string, threadId: string, guard?: (t: Thread) => boolean): Promise<boolean> {
+    const file = this.threadFile(reviewId, threadId);
+    if (!guard) {
+      await fs.rm(file, { force: true });
+      return true;
+    }
+    return withLock(file, async () => {
+      const current = await readJson<Thread>(file);
+      if (!current) throw new ReviewError(`thread ${threadId} not found in review ${reviewId}`);
+      if (!guard(current)) return false;
+      await fs.rm(file, { force: true });
+      return true;
+    });
+  }
+
+  /** Absolute path of a working-tree file. Refuses paths leaving the repository, including through symbolic links. */
+  async workingFile(file: string): Promise<string> {
+    const outside = () => new ReviewError(`${file} is outside the repository`);
+    const within = (root: string, p: string) => {
+      const rel = path.relative(root, p);
+      return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+    };
+    if (path.isAbsolute(file)) throw outside();
+    const full = path.resolve(this.repo, file);
+    if (!within(this.repo, full)) throw outside();
+    let real: string;
+    try {
+      real = await fs.realpath(full);
+    } catch {
+      return full;
+    }
+    if (!within(await fs.realpath(this.repo), real)) throw outside();
+    return full;
   }
 
   /** Finds a thread by id or unique prefix across all reviews. */

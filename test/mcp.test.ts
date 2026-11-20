@@ -1,7 +1,9 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import * as path from "node:path";
 import { describe, expect, test } from "vitest";
-import { createReview, createThread, Store } from "../src/core";
+import { addMessage, createReview, createThread, Store } from "../src/core";
 import { createServer } from "../src/mcp/server";
 import { numbered, TestRepo } from "./helpers";
 
@@ -133,6 +135,41 @@ describe("MCP server", () => {
 
     expect((await call("address_thread", { thread: "nope" })).error).toMatch(/no thread matches/);
     expect((await ok("list_reviews")).reviews[0].threadCounts).toEqual({ open: 0, addressed: 2, resolved: 0 });
+  });
+
+  test("refuses files outside the repository", async () => {
+    const repo = setup();
+    const { ok, call } = await connect(repo);
+    const review = await ok("create_review", { from: "main", to: "feat" });
+    writeFileSync(path.join(repo.dir, "..", "outside.txt"), "one\ntwo\n");
+    symlinkSync(path.join(repo.dir, "..", "outside.txt"), path.join(repo.dir, "link.txt"));
+    for (const p of ["../outside.txt", path.join(repo.dir, "..", "outside.txt"), "/etc/hostname", "link.txt", "src/../../outside.txt"]) {
+      expect((await call("create_thread", { severity: "suggestion", body: "x", path: p, startLine: 1 })).error).toMatch(/outside the repository/);
+    }
+
+    // A thread forged on disk with an escaping path cannot write outside either.
+    const store = await Store.open(repo.dir);
+    const forged = await createThread(store, await store.readReview(review.id), { severity: "suggestion", body: "```suggestion\nPWNED\n```", author: "user" });
+    await store.updateThread(review.id, forged.id, (t) => ({
+      ...t,
+      anchor: { path: "../outside.txt", side: "new", startLine: 1, endLine: 1, lines: ["one"], origin: { kind: "version", n: 1 } },
+    }));
+    expect((await call("apply_suggestion", { thread: forged.id })).error).toBeTruthy();
+    expect(readFileSync(path.join(repo.dir, "..", "outside.txt"), "utf8")).toBe("one\ntwo\n");
+  });
+
+  test("deletes a review only when it holds no user message", async () => {
+    const repo = setup();
+    const { ok, call } = await connect(repo);
+    const review = await ok("create_review", { from: "main", to: "feat" });
+    const { thread } = await ok("create_thread", { severity: "question", body: "why?" });
+    const store = await Store.open(repo.dir);
+    await addMessage(store, review.id, thread.id, "user", "because");
+    expect((await call("delete_review", { review: review.id })).error).toMatch(/close it instead/);
+    expect(await store.readReview(review.id)).toBeTruthy();
+    const mine = await ok("create_review", { from: "main", to: "feat", title: "mine" });
+    await ok("create_thread", { review: mine.id, severity: "question", body: "only me" });
+    expect(await ok("delete_review", { review: mine.id })).toEqual({ deleted: mine.id });
   });
 
   test("repo argument targets another repository", async () => {

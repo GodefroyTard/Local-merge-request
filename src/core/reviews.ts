@@ -1,8 +1,7 @@
 import { promises as fs } from "node:fs";
-import * as path from "node:path";
 import { blobId, changedFiles, diffStats, mergeBase, resolveCommit, showFile } from "./git";
 import { newId, Store } from "./store";
-import { FileChange, LineStats, Review, ReviewError, SCHEMA_VERSION, Version, View } from "./types";
+import { Author, FileChange, LineStats, Review, ReviewError, SCHEMA_VERSION, Version, View } from "./types";
 
 const now = () => new Date().toISOString();
 
@@ -108,7 +107,7 @@ export function viewStats(store: Store, review: Review, view: View): Promise<Map
 export async function readContent(store: Store, sha: string | null, file: string): Promise<string | null> {
   if (sha) return showFile(store.repo, sha, file);
   try {
-    return await fs.readFile(path.join(store.repo, file), "utf8");
+    return await fs.readFile(await store.workingFile(file), "utf8");
   } catch {
     return null;
   }
@@ -131,4 +130,15 @@ export async function isViewed(store: Store, review: Review, head: string, file:
 
 export function setReviewState(store: Store, id: string, state: Review["state"]): Promise<Review> {
   return store.updateReview(id, (r) => (r.state === state ? undefined : { ...r, state }));
+}
+
+/** Deletes a review. Claude may only delete reviews holding no message from anyone else; it can close them instead. */
+export async function deleteReview(store: Store, id: string, author: Author): Promise<void> {
+  if (author !== "user") {
+    const threads = await store.listThreads(id);
+    if (threads.some((t) => t.messages.some((m) => m.author !== author))) {
+      throw new ReviewError(`${author} cannot delete review ${id}: it holds messages from someone else; close it instead`);
+    }
+  }
+  await store.deleteReview(id);
 }

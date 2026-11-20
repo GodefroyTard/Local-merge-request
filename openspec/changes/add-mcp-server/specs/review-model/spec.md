@@ -10,3 +10,17 @@ Author `user` SHALL be able to change any thread's severity and delete any threa
 #### Scenario: Claude deletes its own thread
 - **WHEN** `claude` deletes a thread containing only `claude` messages
 - **THEN** the thread is removed from storage
+
+### Requirement: Working-tree files stay inside the repository
+Reading a working-tree file for an anchor and writing a suggestion SHALL refuse absolute paths and paths that resolve outside the repository, including through symbolic links.
+
+#### Scenario: Escaping path
+- **WHEN** a thread is created on `../outside.txt` of the working tree
+- **THEN** the creation fails and nothing outside the repository is read or written
+
+### Requirement: Review deletion by Claude
+Author `claude` SHALL delete a review only when none of its threads holds a message from another author; otherwise it SHALL be told to close the review instead.
+
+#### Scenario: Review with user comments
+- **WHEN** `claude` deletes a review where the user replied to a thread
+- **THEN** the deletion is refused and the review is kept

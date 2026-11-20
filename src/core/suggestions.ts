@@ -1,5 +1,4 @@
 import { promises as fs } from "node:fs";
-import * as path from "node:path";
 import { Locator, splitLines } from "./anchor";
 import { writeFileAtomic } from "./fsutil";
 import { readContent } from "./reviews";
@@ -68,7 +67,7 @@ export async function planSuggestion(store: Store, review: Review, thread: Threa
 /** Applies the suggestion on disk and marks the thread addressed. Never stages anything. */
 export async function applySuggestion(store: Store, review: Review, thread: Thread, author: Author): Promise<SuggestionPlan> {
   const plan = await planSuggestion(store, review, thread);
-  const file = path.join(store.repo, plan.path);
+  const file = await store.workingFile(plan.path);
   const { mode } = await fs.stat(file);
   await writeFileAtomic(file, plan.newContent);
   await fs.chmod(file, mode);

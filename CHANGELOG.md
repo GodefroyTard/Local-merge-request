@@ -6,7 +6,9 @@
   reply, address and apply suggestions; and now write a review: create line or general threads, edit or delete its own
   messages and threads, change the severity of its own threads.
 - Command *Register the MCP Server in Claude Code* (user scope).
-- Claude can change the severity only of threads it started, and delete a thread only when every message is its own.
+- Claude can change the severity only of threads it started, delete a thread only when every message is its own, and
+  delete a review only when it holds no user message.
+- Working-tree reads and suggestion writes refuse paths outside the repository.
 - The Claude Code skill prefers the MCP tools and covers writing a review.
 
 ## 0.2.0

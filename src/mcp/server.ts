@@ -10,6 +10,7 @@ import {
   createReview,
   createThread,
   deleteMessage,
+  deleteReview,
   deleteThread,
   editMessage,
   NewAnchor,
@@ -115,14 +116,16 @@ export function createServer(defaultRepo: string): McpServer {
   server.registerTool(
     "delete_review",
     {
-      description: "Permanently delete a review and all its threads. Only when the user asked for it.",
+      description:
+        "Permanently delete a review and its threads, only when the user asked for it. Refused when the review holds messages " +
+        "from the user: close it instead.",
       inputSchema: { repo, review: z.string().describe("Review id or unique prefix (required).") },
       annotations: { destructiveHint: true },
     },
     async (a) => {
       const store = await open(a.repo);
       const id = await store.resolveReviewId(a.review);
-      await store.deleteReview(id);
+      await deleteReview(store, id, AUTHOR);
       return json({ deleted: id });
     },
   );
