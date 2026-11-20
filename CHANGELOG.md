@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- MCP server (`lreview mcp`) giving Claude typed tools on reviews: list, show, create, close, reopen and delete reviews;
+  reply, address and apply suggestions; and now write a review: create line or general threads, edit or delete its own
+  messages and threads, change the severity of its own threads.
+- Command *Register the MCP Server in Claude Code* (user scope).
+- Claude can change the severity only of threads it started, and delete a thread only when every message is its own.
+- The Claude Code skill prefers the MCP tools and covers writing a review.
+
 ## 0.2.0
 
 - Changed files shown as a folder tree (toggle back to a flat list from the view title bar).

@@ -29,8 +29,9 @@
   "command.cancelEdit": "Cancel",
   "command.installCli": "Install the lreview Command-Line Tool",
   "command.installSkill": "Install the Claude Code Skill",
+  "command.registerMcp": "Register the MCP Server in Claude Code",
   "category": "Local Merge Request",
   "view.name": "Local Merge Requests",
-  "view.welcome": "No local merge request yet.\n[New Local Merge Request](command:lreview.createReview)\nTo let Claude Code read and answer your comments, install the [lreview CLI](command:lreview.installCli) and the [Claude Code skill](command:lreview.installSkill).",
+  "view.welcome": "No local merge request yet.\n[New Local Merge Request](command:lreview.createReview)\nTo let Claude Code read and answer your comments, register the [MCP server](command:lreview.registerMcp) and install the [Claude Code skill](command:lreview.installSkill).",
   "description": "GitLab-style merge request reviews on local, unpushed commits: comment threads in native diffs, versions, suggestions, and a CLI so Claude Code can answer your comments."
 }

@@ -2,7 +2,7 @@
   "name": "local-merge-request",
   "displayName": "Local Merge Request",
   "description": "%description%",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "GodefroyTARD98",
   "author": {
     "name": "Godefroy Tard"
@@ -238,6 +238,12 @@
         "title": "%command.installSkill%",
         "category": "%category%",
         "icon": "$(sparkle)"
+      },
+      {
+        "command": "lreview.registerMcp",
+        "title": "%command.registerMcp%",
+        "category": "%category%",
+        "icon": "$(plug)"
       }
     ],
     "menus": {
@@ -371,6 +377,11 @@
           "command": "lreview.installSkill",
           "when": "view == lreview.reviews",
           "group": "9_setup@2"
+        },
+        {
+          "command": "lreview.registerMcp",
+          "when": "view == lreview.reviews",
+          "group": "9_setup@3"
         }
       ],
       "view/item/context": [

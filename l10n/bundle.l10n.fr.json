@@ -93,5 +93,9 @@
   "outdated": "obsolète",
   "{0} messages": "{0} messages",
   "Show": "Afficher",
-  "binary": "binaire"
+  "binary": "binaire",
+  "Install lreview": "Installer lreview",
+  "The MCP server runs through the lreview command, which is not installed yet.": "Le serveur MCP passe par la commande lreview, qui n'est pas encore installée.",
+  "Could not run the claude command. Run this command, copied to the clipboard: {0}": "Impossible d'exécuter la commande claude. Lancez cette commande, copiée dans le presse-papiers : {0}",
+  "MCP server registered in Claude Code (user scope). New Claude Code sessions can read, write and process your reviews.": "Serveur MCP enregistré dans Claude Code (portée utilisateur). Les nouvelles sessions Claude Code peuvent lire, écrire et traiter vos reviews."
 }

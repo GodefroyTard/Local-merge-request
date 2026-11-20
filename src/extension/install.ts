@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process";
 import { promises as fs } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -7,6 +8,7 @@ const t = vscode.l10n.t;
 const MARKER = "local-merge-request";
 const CLI_PATH_KEY = "lreview.cliWrapper";
 const SKILL_NAME = "local-merge-request";
+const MCP_NAME = "local-merge-request";
 const isWindows = process.platform === "win32";
 
 async function exists(p: string): Promise<boolean> {
@@ -129,5 +131,44 @@ export async function installSkill(context: vscode.ExtensionContext): Promise<vo
   await fs.writeFile(target, source);
   void vscode.window.showInformationMessage(
     t("Claude Code skill installed in {0}. Ask Claude to \"process the review\" in a repository with open threads.", dir),
+  );
+}
+
+function runClaude(args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => execFile("claude", args, { timeout: 30_000 }, (err) => (err ? reject(err) : resolve())));
+}
+
+/** Registers `lreview mcp` as a user-scope MCP server in Claude Code, replacing a previous registration. */
+export async function registerMcp(context: vscode.ExtensionContext): Promise<void> {
+  const installed = async () => {
+    const file = context.globalState.get<string>(CLI_PATH_KEY);
+    return file && (await exists(file)) ? file : undefined;
+  };
+  let file = await installed();
+  if (!file) {
+    const install = t("Install lreview");
+    const ok = await vscode.window.showInformationMessage(
+      t("The MCP server runs through the lreview command, which is not installed yet."),
+      { modal: true },
+      install,
+    );
+    if (ok !== install) return;
+    await installCli(context);
+    file = await installed();
+    if (!file) return;
+  }
+  const args = ["mcp", "add", "--scope", "user", MCP_NAME, "--", file, "mcp"];
+  const q = (s: string) => (/^[\w./:-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`);
+  const command = ["claude", ...args].map(q).join(" ");
+  try {
+    await runClaude(["mcp", "remove", "--scope", "user", MCP_NAME]).catch(() => undefined);
+    await runClaude(args);
+  } catch {
+    await vscode.env.clipboard.writeText(command);
+    void vscode.window.showWarningMessage(t("Could not run the claude command. Run this command, copied to the clipboard: {0}", command));
+    return;
+  }
+  void vscode.window.showInformationMessage(
+    t("MCP server registered in Claude Code (user scope). New Claude Code sessions can read, write and process your reviews."),
   );
 }

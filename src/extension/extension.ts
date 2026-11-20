@@ -18,7 +18,7 @@ import { CommentsView } from "./comments";
 import { ChangeDecorations } from "./decorations";
 import { ContentProvider } from "./content";
 import { getGitApi, GitRepository } from "./gitApi";
-import { installCli, installSkill, refreshInstalledCli } from "./install";
+import { installCli, installSkill, refreshInstalledCli, registerMcp } from "./install";
 import { errorMessage, formatDate } from "./labels";
 import { ReviewManager, viewLabel } from "./manager";
 import { SearchNavigation } from "./navigation";
@@ -327,6 +327,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   register("lreview.installCli", guard(() => installCli(context)));
   register("lreview.installSkill", guard(() => installSkill(context)));
+  register("lreview.registerMcp", guard(() => registerMcp(context)));
   void refreshInstalledCli(context);
 
   // ---- comment commands ---------------------------------------------------------

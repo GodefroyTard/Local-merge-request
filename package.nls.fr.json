@@ -29,8 +29,9 @@
   "command.cancelEdit": "Annuler",
   "command.installCli": "Installer l'outil en ligne de commande lreview",
   "command.installSkill": "Installer le skill Claude Code",
+  "command.registerMcp": "Enregistrer le serveur MCP dans Claude Code",
   "category": "Local Merge Request",
   "view.name": "Local Merge Requests",
-  "view.welcome": "Aucune review locale.\n[Nouvelle review locale](command:lreview.createReview)\nPour que Claude Code lise et traite vos commentaires, installez l'[outil lreview](command:lreview.installCli) et le [skill Claude Code](command:lreview.installSkill).",
+  "view.welcome": "Aucune review locale.\n[Nouvelle review locale](command:lreview.createReview)\nPour que Claude Code lise et traite vos commentaires, enregistrez le [serveur MCP](command:lreview.registerMcp) et installez le [skill Claude Code](command:lreview.installSkill).",
   "description": "Des reviews façon merge request GitLab sur des commits locaux non poussés : fils de commentaires dans les diffs natifs, versions, suggestions, et un CLI pour que Claude Code traite vos commentaires."
 }

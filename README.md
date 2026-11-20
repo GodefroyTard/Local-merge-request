@@ -29,8 +29,9 @@ Nothing leaves your machine: reviews are stored inside the repository's `.git` d
   even when it is not checked out. Language servers do not analyze review documents, so navigation is search-based:
   whole-word matches of the symbol, with declarations recognized by common patterns (`def`, `class`, `function`,
   `const`, assignments…). Expect homonyms and matches in comments or strings.
-- **Claude Code integration**: the `lreview` CLI and a Claude Code skill let Claude list your threads, fix the code,
-  reply and mark threads addressed. Only you can resolve a thread.
+- **Claude Code integration**: an MCP server, the `lreview` CLI and a Claude Code skill let Claude process your threads
+  (fix the code, reply, mark threads addressed) or review a branch itself by commenting its lines. Only you can resolve
+  a thread, and Claude only edits or deletes what it wrote.
 - English and French user interface.
 
 ## Getting started
@@ -47,14 +48,32 @@ Use the view line under the review (or the *versions* icon) to switch between ve
 
 Run once, from the view's `…` menu or the Command Palette:
 
-- **Local Merge Request: Install the lreview Command-Line Tool** – installs `lreview` (default `~/.local/bin`).
-  It runs with `node` when available, otherwise with VS Code's own runtime, and is kept up to date with the extension.
+- **Local Merge Request: Register the MCP Server in Claude Code** – registers `lreview mcp` at user scope
+  (`claude mcp add --scope user local-merge-request -- <lreview> mcp`), installing the `lreview` command first if needed
+  (default `~/.local/bin`). `lreview` runs with `node` when available, otherwise with VS Code's own runtime, and is kept
+  up to date with the extension.
 - **Local Merge Request: Install the Claude Code Skill** – installs the skill in `~/.claude/skills/local-merge-request`.
 
 Then, in a repository with open threads, ask Claude Code to *process the review*. Claude reads the threads with their
 current location, fixes blocking and suggestion threads (or applies your suggestions), answers questions, replies when
 it disagrees, and marks what it fixed as *addressed*. It does not commit. Review its changes in the **in progress** view,
 then resolve or reopen each thread.
+
+You can also ask Claude to *review the branch*: it creates the review if needed and comments lines (on the working
+tree or a recorded version) with a severity and, when relevant, a suggestion. Threads appear live in VS Code.
+
+### MCP tools
+
+| Tool | Does |
+|---|---|
+| `list_reviews`, `show_review` | reviews with thread counts; threads with messages, current working-tree location and applicable suggestion |
+| `create_review`, `close_review`, `reopen_review`, `delete_review` | review lifecycle |
+| `create_thread` | comment lines (`path`, `startLine`, `endLine`, optional `side` and `version`) or the review in general |
+| `reply`, `address_thread`, `apply_suggestion` | process a thread |
+| `edit_message`, `delete_message`, `set_severity`, `delete_thread` | fix Claude's own threads and messages |
+
+Every tool takes an optional `repo` path (default: Claude Code's working directory) and accepts id prefixes. Tools act
+as `claude`: they never resolve or reopen a thread.
 
 ### CLI
 
@@ -68,6 +87,7 @@ lreview status <thread> <open|addressed|resolved> [--as user]
 lreview apply-suggestion <thread>
 lreview close|reopen [review]
 lreview delete <review> --yes
+lreview mcp                                            MCP server over stdio
 ```
 
 Global options: `--repo <path>`, `--json`. Ids accept a unique prefix. The CLI acts as `claude` unless `--as user`
