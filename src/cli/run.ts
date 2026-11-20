@@ -5,6 +5,7 @@ import {
   addressThread,
   Author,
   createReview,
+  deleteReview,
   latestVersion,
   Location,
   pickReview,
@@ -47,7 +48,7 @@ Commands:
 Options:
   --repo <path>   repository (default: current directory)
   --json          machine-readable output
-  --as user       act as the user instead of claude (reply, address, status, apply-suggestion)
+  --as user       act as the user instead of claude (reply, address, status, apply-suggestion, delete)
 
 A review is an id or unique prefix; when omitted, the only open review whose --to
 resolves to HEAD is used. A thread is an id or unique prefix.`;
@@ -188,12 +189,12 @@ async function cmdState(store: Store, args: ParsedArgs, io: Io, json: boolean, s
 }
 
 async function cmdDelete(store: Store, args: ParsedArgs, io: Io, json: boolean) {
-  checkFlags(args, ["repo", "json", "yes"]);
+  checkFlags(args, ["repo", "json", "yes", "as"]);
   const ref = args.positionals[1];
   if (!ref) throw new UsageError("delete requires a review id");
   const id = await store.resolveReviewId(ref);
   if (!hasFlag(args, "yes")) throw new UsageError(`refusing to delete review ${id} without --yes`);
-  await store.deleteReview(id);
+  await deleteReview(store, id, author(args));
   io.out(json ? JSON.stringify({ deleted: id }) : `deleted review ${id}`);
 }
 

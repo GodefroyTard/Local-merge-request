@@ -12,14 +12,18 @@ Author `user` SHALL be able to change any thread's severity and delete any threa
 - **THEN** the thread is removed from storage
 
 ### Requirement: Working-tree files stay inside the repository
-Reading a working-tree file for an anchor and writing a suggestion SHALL refuse absolute paths and paths that resolve outside the repository, including through symbolic links.
+Anchor paths SHALL be stored relative to the repository root in POSIX form, whether given relative or absolute. Reading a working-tree file for an anchor and writing a suggestion SHALL refuse paths that resolve outside the repository, including through symbolic links.
+
+#### Scenario: Normalized path
+- **WHEN** a thread is created on `./src/a.py` or on the absolute path of that file
+- **THEN** its anchor path is `src/a.py`
 
 #### Scenario: Escaping path
 - **WHEN** a thread is created on `../outside.txt` of the working tree
 - **THEN** the creation fails and nothing outside the repository is read or written
 
 ### Requirement: Review deletion by Claude
-Author `claude` SHALL delete a review only when none of its threads holds a message from another author; otherwise it SHALL be told to close the review instead.
+Author `claude` SHALL delete a review only when none of its threads holds a message from another author; otherwise it SHALL be told to close the review instead. This applies to the MCP tool and to `lreview delete` (which acts as `claude` unless `--as user` is given).
 
 #### Scenario: Review with user comments
 - **WHEN** `claude` deletes a review where the user replied to a thread

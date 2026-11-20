@@ -158,6 +158,18 @@ describe("MCP server", () => {
     expect(readFileSync(path.join(repo.dir, "..", "outside.txt"), "utf8")).toBe("one\ntwo\n");
   });
 
+  test("normalizes paths to repository-relative ones", async () => {
+    const repo = setup();
+    const { ok } = await connect(repo);
+    await ok("create_review", { from: "main", to: "feat" });
+    for (const p of ["./src/a.py", "src//a.py", path.join(repo.dir, "src", "a.py"), "src/../src/a.py"]) {
+      expect((await ok("create_thread", { severity: "question", body: p, path: p, startLine: 1 })).thread.anchor.path).toBe("src/a.py");
+    }
+    expect((await ok("create_thread", { severity: "question", body: "v1", path: "./src/a.py", startLine: 1, version: 1 })).thread.anchor.path).toBe(
+      "src/a.py",
+    );
+  });
+
   test("deletes a review only when it holds no user message", async () => {
     const repo = setup();
     const { ok, call } = await connect(repo);

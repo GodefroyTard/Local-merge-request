@@ -113,6 +113,17 @@ describe("create, list and lifecycle", () => {
     await jsonOf(repo, ["delete", review.id, "--yes"]);
     expect(await jsonOf(repo, ["list", "--all"])).toEqual([]);
   });
+
+  test("delete as claude is refused when the review holds user messages", async () => {
+    const repo = setup();
+    const review = await jsonOf(repo, ["create", "--from", "main", "--to", "feat"]);
+    await threadOn(repo, review.id);
+    const refused = await lreview(repo, ["delete", review.id, "--yes"]);
+    expect(refused.code).toBe(1);
+    expect(refused.err).toMatch(/close it instead/);
+    await jsonOf(repo, ["delete", review.id, "--yes", "--as", "user"]);
+    expect(await jsonOf(repo, ["list", "--all"])).toEqual([]);
+  });
 });
 
 describe("review resolution", () => {

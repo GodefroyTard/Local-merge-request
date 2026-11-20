@@ -8,7 +8,9 @@
 - Command *Register the MCP Server in Claude Code* (user scope).
 - Claude can change the severity only of threads it started, delete a thread only when every message is its own, and
   delete a review only when it holds no user message.
-- Working-tree reads and suggestion writes refuse paths outside the repository.
+- Working-tree reads and suggestion writes refuse paths outside the repository; thread paths are stored relative to
+  the repository root, even when given as `./file` or as an absolute path.
+- `lreview delete` follows the same rule as the MCP tool; `--as user` deletes any review.
 - The Claude Code skill prefers the MCP tools and covers writing a review.
 
 ## 0.2.0

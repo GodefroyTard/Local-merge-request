@@ -27,26 +27,27 @@ export interface NewAnchor {
 }
 
 async function buildAnchor(store: Store, review: Review, a: NewAnchor): Promise<Anchor> {
+  const file = await store.relativePath(a.path);
   let content: string | null;
   let origin: AnchorOrigin;
   if (a.origin.kind === "version") {
     const v = getVersion(review, a.origin.n);
-    content = await readContent(store, a.side === "new" ? v.head : v.base, a.path);
+    content = await readContent(store, a.side === "new" ? v.head : v.base, file);
     origin = { kind: "version", n: v.n };
   } else {
     if (a.side !== "new") throw new ReviewError("working-tree anchors must be on the new side");
-    await store.workingFile(a.path);
-    content = a.origin.content ?? (await readContent(store, null, a.path));
-    if (content === null) throw new ReviewError(`${a.path} does not exist in the working tree`);
+    await store.workingFile(file);
+    content = a.origin.content ?? (await readContent(store, null, file));
+    if (content === null) throw new ReviewError(`${file} does not exist in the working tree`);
     origin = { kind: "worktree", snapshot: await store.putSnapshot(review.id, content), baseVersion: latestVersion(review).n };
   }
-  if (content === null) throw new ReviewError(`${a.path} does not exist on the ${a.side} side`);
+  if (content === null) throw new ReviewError(`${file} does not exist on the ${a.side} side`);
   const lines = splitLines(content);
   if (!Number.isInteger(a.startLine) || !Number.isInteger(a.endLine) || a.startLine < 1 || a.endLine < a.startLine || a.endLine > lines.length) {
-    throw new ReviewError(`invalid line range ${a.startLine}-${a.endLine} for ${a.path} (${lines.length} lines)`);
+    throw new ReviewError(`invalid line range ${a.startLine}-${a.endLine} for ${file} (${lines.length} lines)`);
   }
   return {
-    path: a.path,
+    path: file,
     side: a.side,
     startLine: a.startLine,
     endLine: a.endLine,

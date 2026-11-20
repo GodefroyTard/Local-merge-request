@@ -86,7 +86,7 @@ lreview address <thread> [message|-]                   reply, then mark addresse
 lreview status <thread> <open|addressed|resolved> [--as user]
 lreview apply-suggestion <thread>
 lreview close|reopen [review]
-lreview delete <review> --yes
+lreview delete <review> --yes [--as user]              as claude: refused if the review holds user messages
 lreview mcp                                            MCP server over stdio
 ```
 

@@ -15,6 +15,8 @@ export function newId(length = 8): string {
 }
 
 /** Local reviews of one repository, stored under `<git common dir>/local-reviews/`. */
+const isInside = (rel: string) => rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
+
 export class Store {
   private constructor(
     /** Working tree top-level the store was opened from. */
@@ -141,23 +143,28 @@ export class Store {
     });
   }
 
+  /** Repository-relative POSIX path of `file`, given relative to the repository root or absolute inside it. */
+  async relativePath(file: string): Promise<string> {
+    const roots = [this.repo];
+    const real = await fs.realpath(this.repo).catch(() => this.repo);
+    if (real !== this.repo) roots.push(real);
+    for (const root of roots) {
+      const rel = path.relative(root, path.resolve(root, file));
+      if (isInside(rel)) return rel.split(path.sep).join("/");
+    }
+    throw new ReviewError(`${file} is outside the repository`);
+  }
+
   /** Absolute path of a working-tree file. Refuses paths leaving the repository, including through symbolic links. */
   async workingFile(file: string): Promise<string> {
-    const outside = () => new ReviewError(`${file} is outside the repository`);
-    const within = (root: string, p: string) => {
-      const rel = path.relative(root, p);
-      return rel !== "" && rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel);
-    };
-    if (path.isAbsolute(file)) throw outside();
-    const full = path.resolve(this.repo, file);
-    if (!within(this.repo, full)) throw outside();
+    const full = path.join(this.repo, await this.relativePath(file));
     let real: string;
     try {
       real = await fs.realpath(full);
     } catch {
       return full;
     }
-    if (!within(await fs.realpath(this.repo), real)) throw outside();
+    if (!isInside(path.relative(await fs.realpath(this.repo), real))) throw new ReviewError(`${file} is outside the repository`);
     return full;
   }
 
