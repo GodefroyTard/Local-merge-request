@@ -308,7 +308,7 @@ export class CommentsView implements vscode.Disposable {
       const current = await store.readThread(key.review, key.thread);
       const severity = await pickSeverity(current.severity);
       if (!severity) return;
-      await setSeverity(store, key.review, key.thread, severity);
+      await setSeverity(store, key.review, key.thread, severity, "user");
       await this.afterChange(key.repo, ct.uri);
     });
 

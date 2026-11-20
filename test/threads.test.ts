@@ -7,6 +7,7 @@ import {
   createThread,
   deleteMessage,
   editMessage,
+  deleteThread,
   setSeverity,
   setStatus,
 } from "../src/core/threads";
@@ -114,7 +115,22 @@ describe("messages and statuses", () => {
     await expect(setStatus(store, review.id, t.id, "open", "claude")).rejects.toThrow(/cannot/);
     expect((await setStatus(store, review.id, t.id, "open", "user")).status).toBe("open");
     expect((await setStatus(store, review.id, t.id, "resolved", "user")).status).toBe("resolved");
-    expect((await setSeverity(store, review.id, t.id, "question")).severity).toBe("question");
+    expect((await setSeverity(store, review.id, t.id, "question", "user")).severity).toBe("question");
+  });
+
+  test("claude changes severity and deletes only its own threads", async () => {
+    const { store, review } = await setup();
+    const mine = await createThread(store, review, { severity: "suggestion", body: "nit", author: "claude" });
+    const theirs = await createThread(store, review, { severity: "blocking", body: "fix", author: "user" });
+    await expect(setSeverity(store, review.id, theirs.id, "question", "claude")).rejects.toThrow(/threads it started/);
+    expect((await setSeverity(store, review.id, mine.id, "blocking", "claude")).severity).toBe("blocking");
+    await addMessage(store, review.id, mine.id, "user", "agreed");
+    await expect(deleteThread(store, review.id, mine.id, "claude")).rejects.toThrow(/all its own/);
+    await expect(deleteThread(store, review.id, theirs.id, "claude")).rejects.toThrow(/all its own/);
+    const solo = await createThread(store, review, { severity: "question", body: "why?", author: "claude" });
+    await deleteThread(store, review.id, solo.id, "claude");
+    await deleteThread(store, review.id, theirs.id, "user");
+    expect((await store.listThreads(review.id)).map((t) => t.id)).toEqual([mine.id]);
   });
 
   test("concurrent replies on the same thread are all kept", async () => {

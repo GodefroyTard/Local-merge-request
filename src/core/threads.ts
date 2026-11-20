@@ -135,7 +135,30 @@ export function setStatus(store: Store, reviewId: string, threadId: string, to: 
   });
 }
 
-export function setSeverity(store: Store, reviewId: string, threadId: string, severity: Severity): Promise<Thread> {
+/** Optionally adds a message, then marks an open thread addressed. */
+export async function addressThread(store: Store, reviewId: string, threadId: string, author: Author, body: string | null): Promise<Thread> {
+  const current = await store.readThread(reviewId, threadId);
+  if (!["open", "addressed"].includes(current.status)) {
+    throw new ReviewError(`thread ${threadId} is ${current.status}; only open threads can be addressed`);
+  }
+  if (body !== null) await addMessage(store, reviewId, threadId, author, body);
+  return setStatus(store, reviewId, threadId, "addressed", author);
+}
+
+export function setSeverity(store: Store, reviewId: string, threadId: string, severity: Severity, author: Author): Promise<Thread> {
   checkSeverity(severity);
-  return store.updateThread(reviewId, threadId, (t) => (t.severity === severity ? undefined : { ...t, severity }));
+  return store.updateThread(reviewId, threadId, (t) => {
+    if (author !== "user" && t.messages[0]?.author !== author) {
+      throw new ReviewError(`${author} can only change the severity of threads it started`);
+    }
+    return t.severity === severity ? undefined : { ...t, severity };
+  });
+}
+
+export async function deleteThread(store: Store, reviewId: string, threadId: string, author: Author): Promise<void> {
+  const thread = await store.readThread(reviewId, threadId);
+  if (author !== "user" && thread.messages.some((m) => m.author !== author)) {
+    throw new ReviewError(`${author} can only delete threads whose messages are all its own`);
+  }
+  await store.deleteThread(reviewId, threadId);
 }

@@ -1,16 +1,14 @@
 import * as path from "node:path";
 import {
-  applicableSuggestion,
   applySuggestion,
   addMessage,
+  addressThread,
   Author,
   createReview,
   latestVersion,
-  Locator,
   Location,
+  pickReview,
   refreshAll,
-  refreshReview,
-  resolveCommit,
   Review,
   ReviewError,
   setReviewState,
@@ -18,7 +16,9 @@ import {
   STATUSES,
   Store,
   Thread,
+  threadCounts,
   ThreadStatus,
+  showReview,
 } from "../core";
 import { GitError } from "../core/git";
 import { checkFlags, flag, hasFlag, ParsedArgs, parseArgs, UsageError } from "./args";
@@ -42,6 +42,7 @@ Commands:
   apply-suggestion <thread>                         apply the thread's suggestion to the working tree
   close [review] | reopen [review]                  close or reopen a review
   delete <review> --yes                             delete a review
+  mcp                                               run an MCP server over stdio (tools act as claude)
 
 Options:
   --repo <path>   repository (default: current directory)
@@ -69,26 +70,6 @@ async function messageArg(args: ParsedArgs, index: number, io: Io, required: boo
   if (stdin !== null && stdin.trim()) return stdin;
   if (required) throw new UsageError("a message is required (argument or stdin)");
   return null;
-}
-
-async function pickReview(store: Store, ref: string | undefined): Promise<Review> {
-  if (ref) return store.readReview(await store.resolveReviewId(ref));
-  const head = await resolveCommit(store.repo, "HEAD");
-  const candidates: Review[] = [];
-  const open = (await store.listReviews()).filter((r) => r.state === "open");
-  for (const r of open) {
-    if (head && (await resolveCommit(store.repo, r.to)) === head) candidates.push(r);
-  }
-  if (candidates.length === 1) return candidates[0];
-  const list = (candidates.length ? candidates : open).map((r) => `  ${r.id}  ${r.title}  (${r.from}..${r.to})`).join("\n");
-  if (candidates.length > 1) throw new ReviewError(`several open reviews target HEAD, pass one:\n${list}`);
-  throw new ReviewError(open.length ? `no open review targets HEAD, pass one:\n${list}` : "no open review");
-}
-
-function counts(threads: Thread[]): Record<ThreadStatus, number> {
-  const c = { open: 0, addressed: 0, resolved: 0 };
-  for (const t of threads) c[t.status]++;
-  return c;
 }
 
 function describeLocation(t: Thread, loc: Location | null): string {
@@ -122,7 +103,7 @@ async function cmdList(store: Store, args: ParsedArgs, io: Io, json: boolean) {
   checkFlags(args, ["repo", "json", "all"]);
   const reviews = await refreshAll(store, hasFlag(args, "all"));
   const rows = [];
-  for (const r of reviews) rows.push({ ...r, threadCounts: counts(await store.listThreads(r.id)) });
+  for (const r of reviews) rows.push({ ...r, threadCounts: threadCounts(await store.listThreads(r.id)) });
   if (json) return io.out(JSON.stringify(rows, null, 2));
   if (!rows.length) return io.out("no review");
   for (const r of rows) {
@@ -138,20 +119,10 @@ async function cmdShow(store: Store, args: ParsedArgs, io: Io, json: boolean) {
   checkFlags(args, ["repo", "json", "status"]);
   const statuses = (args.flags.get("status") ?? ["open", "addressed"]) as ThreadStatus[];
   for (const s of statuses) if (!STATUSES.includes(s)) throw new UsageError(`invalid status "${s}"`);
-  const picked = await pickReview(store, args.positionals[1]);
-  const review = picked.state === "open" ? (await refreshReview(store, picked.id)).review : picked;
-  const all = await store.listThreads(review.id);
-  const threads = all.filter((t) => statuses.includes(t.status));
-  const locator = new Locator(store, review);
-  const items = [];
-  for (const t of threads) {
-    const location = t.anchor && t.anchor.side === "new" ? await locator.locate(t.anchor, null) : null;
-    items.push({ ...t, location, suggestion: applicableSuggestion(t) });
-  }
-  if (json) return io.out(JSON.stringify({ review, threadCounts: counts(all), threads: items }, null, 2));
-
+  const shown = await showReview(store, args.positionals[1], statuses);
+  if (json) return io.out(JSON.stringify(shown, null, 2));
+  const { review, threadCounts: c, threads: items } = shown;
   const v = latestVersion(review);
-  const c = counts(all);
   io.out(`Review ${review.id} "${review.title}"  ${review.from}..${review.to}${review.missingRef ? "  [missing ref]" : ""}`);
   io.out(`Latest version v${v.n}: ${short(v.base)}..${short(v.head)}   threads: open ${c.open} / addressed ${c.addressed} / resolved ${c.resolved}`);
   io.out(`Repository: ${store.repo}`);
@@ -180,12 +151,7 @@ async function cmdReply(store: Store, args: ParsedArgs, io: Io, json: boolean, a
   const who = author(args);
   const { reviewId, thread } = await store.findThread(ref);
   const body = await messageArg(args, 2, io, !address);
-  let t = thread;
-  if (address && !["open", "addressed"].includes(t.status)) {
-    throw new ReviewError(`thread ${t.id} is ${t.status}; only open threads can be addressed`);
-  }
-  if (body !== null) t = await addMessage(store, reviewId, t.id, who, body);
-  if (address) t = await setStatus(store, reviewId, t.id, "addressed", who);
+  const t = address ? await addressThread(store, reviewId, thread.id, who, body) : await addMessage(store, reviewId, thread.id, who, body!);
   io.out(json ? JSON.stringify(t, null, 2) : `thread ${t.id}: ${t.status}, ${t.messages.length} message(s)`);
 }
 
@@ -245,6 +211,17 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return command || hasFlag(args, "help") ? 0 : 2;
   }
   const json = hasFlag(args, "json");
+  if (command === "mcp") {
+    try {
+      checkFlags(args, ["repo"]);
+    } catch (err) {
+      io.err(`lreview: ${(err as Error).message}`);
+      return 2;
+    }
+    const { serveStdio } = await import("../mcp/server");
+    await serveStdio(path.resolve(io.cwd, flag(args, "repo") ?? "."));
+    return 0;
+  }
   try {
     const store = await Store.open(path.resolve(io.cwd, flag(args, "repo") ?? "."));
     switch (command) {
